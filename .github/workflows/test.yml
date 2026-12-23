@@ -1,0 +1,41 @@
+name: ROS 2 Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container:
+      image: ros:jazzy-ros-base
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: ros2_ws/src/pomodoro_timer
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3-pytest python3-colcon-common-extensions
+          source /opt/ros/jazzy/setup.bash
+          rosdep update
+          cd ros2_ws
+          rosdep install --from-paths src --ignore-src -r -y
+
+      - name: Build package
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros2_ws
+          colcon build --packages-select pomodoro_timer
+
+      - name: Run pytest
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source ros2_ws/install/setup.bash
+          cd ros2_ws
+          pytest -v src/pomodoro_timer/test/test_pomodoro.py
