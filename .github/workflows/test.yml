@@ -19,6 +19,7 @@ jobs:
           path: ros2_ws/src/pomodoro_timer
 
       - name: Install dependencies
+        shell: bash
         run: |
           apt-get update
           apt-get install -y python3-pytest python3-colcon-common-extensions
@@ -28,12 +29,14 @@ jobs:
           rosdep install --from-paths src --ignore-src -r -y
 
       - name: Build package
+        shell: bash
         run: |
           source /opt/ros/jazzy/setup.bash
           cd ros2_ws
           colcon build --packages-select pomodoro_timer
 
       - name: Run pytest
+        shell: bash
         run: |
           source /opt/ros/jazzy/setup.bash
           source ros2_ws/install/setup.bash
