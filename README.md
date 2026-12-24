@@ -44,7 +44,7 @@ ROS 2（Python）で動作するポモドーロタイマーパッケージです
 ## ビルドと起動
 
 ```bash
-$ cd ~/ros2_ws
+$ cd~/ros2_ws
 $ colcon build --packages-select pomodoro_timer
 $ source install/setup.bash
 $ ros2 run pomodoro_timer pomodoro_node
@@ -77,6 +77,12 @@ $ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '通知オン'
 ```bash
 $ ros2 run pomodoro_timer pomodoro_node --ros-args -p enable_notify:=false
 ```
+
+### 新しいタスクの時間を登録して切り替える場合
+```bash
+$ ros2 topic pub --once /pomodoro/task std_msgs/msg/String "{data: '{\"task\": \"英語\", \"work\": 10, \"short_break\": 5, \"long_break\": 15}'}"
+```
+
 ### タスク名だけを送って切り替える場合
 ```bash
 $ ros2 topic pub --once /pomodoro/task std_msgs/msg/String "{data: 'ROS学習'}"
