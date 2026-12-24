@@ -109,7 +109,7 @@ $ ros2 topic echo /pomodoro/stats --full-length
 
 ## テストの実行
 ```bash
-$ cd ~/ros2_ws
+$ cd~/ros2_ws
 $ source install/setup.bash
 $ pytest src/pomodoro_timer/test/test_pomodoro.py
 ```
