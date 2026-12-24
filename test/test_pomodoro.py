@@ -1,110 +1,119 @@
 # SPDX-FileCopyrightText: 2026 Sota Ito
 # SPDX-License-Identifier: BSD-3-Clause
+
 import json
 import os
 import tempfile
 import time
 
-import pytest
 import rclpy
+from rclpy.node import Node
 from std_msgs.msg import Int32, String
 
 from pomodoro_timer.pomodoro_node import PomodoroNode
 
 
-@pytest.fixture
-def ros_context():
-    rclpy.init()
-    yield
-    if rclpy.ok():
-        rclpy.shutdown()
+class _TestHelper(Node):
+    def __init__(self):
+        super().__init__('test_pomodoro_helper')
+        self.state = None
+        self.remaining = None
+        self.stats = None
+        self.notifications = []
 
+        self.cmd_pub = self.create_publisher(String, '/pomodoro/cmd', 10)
+        self.task_pub = self.create_publisher(String, '/pomodoro/task', 10)
 
-def spin_until(node, helper_node, condition, timeout_sec=3.0):
-    end_time = time.time() + timeout_sec
-    while time.time() < end_time:
-        rclpy.spin_once(node, timeout_sec=0.02)
-        rclpy.spin_once(helper_node, timeout_sec=0.02)
-        if condition():
-            return True
-    return False
+        self.create_subscription(String, '/pomodoro/state', self._state_cb, 10)
+        self.create_subscription(Int32, '/pomodoro/remaining_sec', self._rem_cb, 10)
+        self.create_subscription(String, '/pomodoro/stats', self._stats_cb, 10)
+        self.create_subscription(String, '/pomodoro/notify', self._notify_cb, 10)
 
+    def _state_cb(self, msg):
+        self.state = msg.data
 
-def test_pomodoro_transitions_and_stats(ros_context):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        stats_path = os.path.join(tmpdir, 'stats.json')
+    def _rem_cb(self, msg):
+        self.remaining = msg.data
 
-        node = PomodoroNode()
-        node.tp = 0.05
-        node.cbl = 4
-        node.sf = stats_path
-        node.dp = {'work': 2, 'short_break': 1, 'long_break': 3}
-        node.profiles = {
-            'ROS学習': {'work': 2, 'short_break': 1, 'long_break': 3},
-        }
-        node.create_timer(node.tp, node.tm_cb)
-
-        helper = rclpy.create_node('test_helper')
-        received = {'state': None, 'remaining': None, 'stats': None}
-
-        helper.create_subscription(
-            String,
-            '/pomodoro/state',
-            lambda msg: received.__setitem__('state', msg.data),
-            10,
-        )
-        helper.create_subscription(
-            Int32,
-            '/pomodoro/remaining_sec',
-            lambda msg: received.__setitem__('remaining', msg.data),
-            10,
-        )
-        helper.create_subscription(
-            String,
-            '/pomodoro/stats',
-            lambda msg: received.__setitem__('stats', json.loads(msg.data)),
-            10,
-        )
-
-        pub_cmd = helper.create_publisher(String, '/pomodoro/cmd', 10)
-        pub_task = helper.create_publisher(String, '/pomodoro/task', 10)
-
+    def _stats_cb(self, msg):
         try:
-            assert spin_until(node, helper, lambda: received['state'] == '待機中')
+            self.stats = json.loads(msg.data)
+        except json.JSONDecodeError:
+            pass
 
-            for bad_cmd in ('一時停止', 'スキップ', 'invalid_cmd'):
-                pub_cmd.publish(String(data=bad_cmd))
-                spin_until(node, helper, lambda: False, timeout_sec=0.15)
-                assert received['state'] == '待機中'
+    def _notify_cb(self, msg):
+        self.notifications.append(msg.data)
 
-            pub_task.publish(String(data='ROS学習'))
-            spin_until(
-                node,
-                helper,
-                lambda: received['stats']
-                and received['stats'].get('タスク') == 'ROS学習',
-            )
-            pub_cmd.publish(String(data='開始'))
-            assert spin_until(node, helper, lambda: received['state'] == '作業中')
 
-            pub_cmd.publish(String(data='一時停止'))
-            assert spin_until(node, helper, lambda: received['state'] == '一時停止')
-            pub_cmd.publish(String(data='再開'))
-            assert spin_until(node, helper, lambda: received['state'] == '作業中')
+def _spin_for(executor, sec: float):
+    end = time.time() + sec
+    while time.time() < end:
+        executor.spin_once(timeout_sec=0.05)
 
-            assert spin_until(
-                node, helper, lambda: received['state'] == '小休憩', timeout_sec=2.0
-            )
 
-            pub_cmd.publish(String(data='リセット'))
-            assert spin_until(node, helper, lambda: received['state'] == '待機中')
+def test_pomodoro_features():
+    rclpy.init()
+    tmp_dir = tempfile.TemporaryDirectory()
+    stats_path = os.path.join(tmp_dir.name, 'test_stats.json')
 
-            assert os.path.exists(stats_path)
-            with open(stats_path, 'r', encoding='utf-8') as f:
-                saved = json.load(f)
-            assert saved['completed_cycles'] >= 1
-            assert saved['tasks'].get('ROS学習', 0) >= 1
+    node = PomodoroNode()
+    node.sf = stats_path
+    node.stats = node._ld()
+    node.profiles = {}
+    node.enable_notify = True
 
-        finally:
-            helper.destroy_node()
-            node.destroy_node()
+    helper = _TestHelper()
+    executor = rclpy.executors.SingleThreadedExecutor()
+    executor.add_node(node)
+    executor.add_node(helper)
+
+    try:
+        _spin_for(executor, 0.2)
+
+        task_payload = json.dumps(
+            {'task': '英語', 'work': 10, 'short_break': 5, 'long_break': 15},
+            ensure_ascii=False,
+        )
+        helper.task_pub.publish(String(data=task_payload))
+        _spin_for(executor, 0.2)
+
+        assert helper.stats is not None
+        assert helper.stats['タスク'] == '英語'
+        assert helper.stats['現在の設定']['work'] == 10
+        assert helper.stats['現在の設定']['short_break'] == 5
+        assert helper.stats['現在の設定']['long_break'] == 15
+
+        helper.cmd_pub.publish(String(data='開始'))
+        _spin_for(executor, 0.2)
+
+        assert helper.state == '作業中'
+        assert helper.remaining is not None and helper.remaining <= 10
+
+        helper.notifications.clear()
+        helper.cmd_pub.publish(String(data='スキップ'))
+        _spin_for(executor, 0.2)
+
+        assert helper.state == '小休憩'
+        assert len(helper.notifications) >= 1
+        assert helper.stats['スキップ数'] == 1
+        assert '完了率' in helper.stats
+        assert '今日の作業秒' in helper.stats
+        assert '日別' in helper.stats
+
+        helper.cmd_pub.publish(String(data='通知オフ'))
+        _spin_for(executor, 0.2)
+        assert helper.stats['通知'] is False
+
+        helper.notifications.clear()
+        helper.cmd_pub.publish(String(data='スキップ'))
+        _spin_for(executor, 0.2)
+
+        assert helper.state == '作業中'
+        assert len(helper.notifications) == 0
+
+    finally:
+        executor.shutdown()
+        helper.destroy_node()
+        node.destroy_node()
+        rclpy.shutdown()
+        tmp_dir.cleanup()
