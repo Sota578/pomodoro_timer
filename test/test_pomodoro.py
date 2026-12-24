@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Sota Ito
+# SPDX-License-Identifier: BSD-3-Clause
 import json
 import os
 import tempfile
