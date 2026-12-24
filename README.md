@@ -44,7 +44,7 @@ ROS 2（Python）で動作するポモドーロタイマーパッケージです
 ## ビルドと起動
 
 ```bash
-$ cd~/ros2_ws
+$ cd　~/ros2_ws
 $ colcon build --packages-select pomodoro_timer
 $ source install/setup.bash
 $ ros2 run pomodoro_timer pomodoro_node
@@ -109,7 +109,7 @@ $ ros2 topic echo /pomodoro/stats --full-length
 
 ## テストの実行
 ```bash
-$ cd~/ros2_ws
+$ cd　~/ros2_ws
 $ source install/setup.bash
 $ pytest src/pomodoro_timer/test/test_pomodoro.py
 ```
