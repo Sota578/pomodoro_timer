@@ -1,5 +1,7 @@
 # pomodoro_timer
 
+![test](https://github.com/Sota578/pomodoro_timer/actions/workflows/test.yml/badge.svg)
+
 ROS 2（Python）で動作するポモドーロタイマーパッケージです。
 トピックやコマンドから操作でき、通知機能・タスクごとの時間設定・詳細な統計記録に対応しています。
 
@@ -42,51 +44,61 @@ ROS 2（Python）で動作するポモドーロタイマーパッケージです
 ## ビルドと起動
 
 ```bash
-cd ~/ros2_ws
-colcon build --packages-select pomodoro_timer
-source install/setup.bash
-ros2 run pomodoro_timer pomodoro_node
+$ cd ~/ros2_ws
+$ colcon build --packages-select pomodoro_timer
+$ source install/setup.bash
+$ ros2 run pomodoro_timer pomodoro_node
 ```
 
 ## 使い方
-# 1. コマンド操作（/pomodoro/cmd）
+
+### 開始 / 再開
 ```bash
-# 開始 / 再開
-ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '開始'}"
-
-# 一時停止
-ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '一時停止'}"
-
-# スキップ（作業中のスキップは統計のスキップ数にカウントされます）
-ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: 'スキップ'}"
-
-# リセット
-ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: 'リセット'}"
-
-# 通知オフ / オン
-ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '通知オフ'}"
-ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '通知オン'}"
-# 起動時に通知をオフ（ミュート）にする場合
-ros2 run pomodoro_timer pomodoro_node --ros-args -p enable_notify:=false
+$ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '開始'}"
+```
+### 一時停止
+```bash
+$ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '一時停止'}"
+```
+### スキップ（作業中のスキップは統計のスキップ数にカウントされます）
+```bash
+$ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: 'スキップ'}"
+```
+### リセット
+```bash
+$ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: 'リセット'}"
+```
+### 通知オフ / オン
+```bash
+$ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '通知オフ'}"
+$ ros2 topic pub --once /pomodoro/cmd std_msgs/msg/String "{data: '通知オン'}"
+```
+### 起動時に通知をオフ（ミュート）にする場合
+```bash
+$ ros2 run pomodoro_timer pomodoro_node --ros-args -p enable_notify:=false
+```
+### タスク名だけを送って切り替える場合
+```bash
+$ ros2 topic pub --once /pomodoro/task std_msgs/msg/String "{data: 'ROS学習'}"
 ```
 
-# 2. タスクの切り替え・時間設定（/pomodoro/task）
-# タスク名だけを送って切り替える場合
+### 現在の状態
 ```bash
-ros2 topic pub --once /pomodoro/task std_msgs/msg/String "{data: 'ROS学習'}"
+$ ros2 topic echo /pomodoro/state
 ```
 
-# 3. 状態・通知・統計の確認
+### 残りの秒数
 ```bash
-# 現在の状態 / 残り秒数
-ros2 topic echo /pomodoro/state
-ros2 topic echo /pomodoro/remaining_sec
+$ ros2 topic echo /pomodoro/remaining_sec
+```
 
-# 通知の確認
-ros2 topic echo /pomodoro/notify
-
-# 詳細統計の確認（省略せず全文表示）
-ros2 topic echo /pomodoro/stats --full-length
+### 通知の確認
+```bash
+$ ros2 topic echo /pomodoro/notify
+```
+### 詳細統計の確認（省略せず全文表示）
+```bash
+$ ros2 topic echo /pomodoro/stats --full-length
 ```
 
 ## テストの実行
